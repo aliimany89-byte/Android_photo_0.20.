@@ -1,0 +1,52 @@
+name: Build PhotoCraft Web
+
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          repository: storytold/photocraft
+          path: src
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: wasm32-unknown-unknown
+
+      - uses: taiki-e/install-action@v2
+        with:
+          tool: trunk,wasm-bindgen-cli
+
+      - name: Build web package
+        working-directory: src
+        run: bash packaging/web/package.sh
+
+      - name: Locate site folder
+        run: |
+          DIR=$(find src -maxdepth 4 -type d -name 'photocraft-web-*' -not -path '*/target/*' | head -n1)
+          if [ -z "$DIR" ]; then DIR=src/apps/photocraft-web/dist; fi
+          echo "Site folder: $DIR"
+          ls "$DIR"
+          echo "SITE_DIR=$DIR" >> "$GITHUB_ENV"
+
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: ${{ env.SITE_DIR }}
+
+  deploy:
+    needs: build
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.deployment.outputs.page_url }}
+    steps:
+      - id: deployment
+        uses: actions/deploy-pages@v4
